@@ -6,10 +6,11 @@ import java.util.Map;
 public class Server {
 
     // Mốc mẫu; thay bằng bảng xếp loại chính thức của trường.
-    private static final Map<String, Double> MOC_XEP_LOAI =
-            new HashMap<String, Double>();
+    private static final Map<String, Double> MOC_XEP_LOAI
+            = new HashMap<String, Double>();
 
     static {
+        MOC_XEP_LOAI.put("Trung bình", 2.00);
         MOC_XEP_LOAI.put("Khá", 2.50);
         MOC_XEP_LOAI.put("Giỏi", 3.20);
         MOC_XEP_LOAI.put("Xuất sắc", 3.60);
@@ -45,10 +46,8 @@ public class Server {
 
         double tongTinChi = tinChiDaHoanThanh + tinChiConLai;
 
-        double gpaCanDat = (
-                gpaMucTieu * tongTinChi
-                - gpaHienTai * tinChiDaHoanThanh
-        ) / tinChiConLai;
+        double gpaCanDat = (gpaMucTieu * tongTinChi
+                - gpaHienTai * tinChiDaHoanThanh) / tinChiConLai;
 
         double tinChiMoiKy;
 
@@ -81,16 +80,16 @@ public class Server {
         } else if (gpaCanDat <= 2.8) {
             khuyenNghi = "Cải thiện các môn điểm còn thấp";
         } else if (gpaCanDat <= 3.5) {
-            khuyenNghi =
-                    "Tăng thời gian ôn tập, ưu tiên môn nhiều tín chỉ";
+            khuyenNghi
+                    = "Tăng thời gian ôn tập, ưu tiên môn nhiều tín chỉ";
         } else if (gpaCanDat <= 3.8) {
-            khuyenNghi =
-                    "Ưu tiên môn cần nhiều tín chỉ, cố gắng đạt A ở tất cả môn";
+            khuyenNghi
+                    = "Ưu tiên môn cần nhiều tín chỉ, cố gắng đạt A ở tất cả môn";
         } else if (gpaCanDat <= 4.0) {
             khuyenNghi = "Hết cứu";
         } else {
-            khuyenNghi =
-                    "GPA cần đạt vượt quá 4.0; hãy cân nhắc điều chỉnh mục tiêu";
+            khuyenNghi
+                    = "GPA cần đạt vượt quá 4.0; hãy cân nhắc điều chỉnh mục tiêu";
         }
 
         return new KetQua(
@@ -104,6 +103,7 @@ public class Server {
     }
 
     public static class KetQua {
+
         private final double gpaMucTieu;
         private final double gpaCanDatPhanConLai;
         private final double tinChiTrungBinhMoiKy;

@@ -9,7 +9,7 @@ package gpa_Server;
  * @author Lenovo
  */
 import gpa_calculator.GPA_Calculator;
-
+import Server.Server;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 public class ClientHandler implements Runnable {
+
     private static final double MAX_GPA = 4.0;
 
     private final Socket clientSocket;
@@ -31,20 +32,17 @@ public class ClientHandler implements Runnable {
     @Override
     public void run() {
         try (
-                Socket socket = clientSocket;
-                BufferedReader input = new BufferedReader(
+                Socket socket = clientSocket; BufferedReader input = new BufferedReader(
                         new InputStreamReader(
                                 socket.getInputStream(),
                                 StandardCharsets.UTF_8
                         )
-                );
-                BufferedWriter output = new BufferedWriter(
+                ); BufferedWriter output = new BufferedWriter(
                         new OutputStreamWriter(
                                 socket.getOutputStream(),
                                 StandardCharsets.UTF_8
                         )
-                )
-        ) {
+                )) {
             // Đọc một dòng yêu cầu từ client
             String request = input.readLine();
 
@@ -68,7 +66,7 @@ public class ClientHandler implements Runnable {
         String[] fields = request.trim().split("\\|", -1);
 
         // Kiểm tra lệnh và số lượng dữ liệu
-        if (fields.length != 5 || !fields[0].equalsIgnoreCase("CALC")) {
+        if (fields.length != 6 || !fields[0].equalsIgnoreCase("CALC")) {
             return "ERR|BAD_REQUEST|Sai định dạng yêu cầu";
         }
 
@@ -76,15 +74,11 @@ public class ClientHandler implements Runnable {
             double currentGpa = Double.parseDouble(fields[1].trim());
             int completedCredits = Integer.parseInt(fields[2].trim());
             int totalCredits = Integer.parseInt(fields[3].trim());
-            double targetGpa = Double.parseDouble(fields[4].trim());
-
+            String classification = fields[4].trim();
+            String program = fields[5].trim();
             // Kiểm tra GPA hợp lệ
             if (!Double.isFinite(currentGpa)
-                    || !Double.isFinite(targetGpa)
-                    || currentGpa < 0
-                    || currentGpa > MAX_GPA
-                    || targetGpa < 0
-                    || targetGpa > MAX_GPA) {
+                    || currentGpa < 0 || currentGpa > 4) {
                 return "ERR|INVALID_GPA|GPA phải nằm trong khoảng 0 đến 4";
             }
 
@@ -95,10 +89,8 @@ public class ClientHandler implements Runnable {
                 return "ERR|INVALID_CREDITS|Số tín chỉ không hợp lệ";
             }
 
-            // Nếu GPA hiện tại đã đạt mục tiêu
-            if (currentGpa >= targetGpa) {
-                return "OK|0.00|ALREADY_MET|Bạn đã đạt GPA mục tiêu";
-            }
+            
+           
 
             int remainingCredits = totalCredits - completedCredits;
 
@@ -108,32 +100,34 @@ public class ClientHandler implements Runnable {
             }
 
             // Gọi class tính GPA
-            double requiredGpa = GPA_Calculator.calculate(
+            Server.KetQua ketQua = Server.tinh(
                     currentGpa,
                     completedCredits,
-                    totalCredits,
-                    targetGpa
+                    remainingCredits, // số tín chỉ còn lại, không phải tổng tín chỉ
+                    classification, // ví dụ: "Khá", "Giỏi", "Xuất sắc"
+                    program // "Kỹ sư", "Cử nhân" hoặc "Đặc thù"
             );
+
+            double requiredGpa = ketQua.getGpaCanDatPhanConLai();
 
             // Kiểm tra GPA cần đạt có vượt thang điểm tối đa không
-            if (requiredGpa > MAX_GPA) {
-                return String.format(
-                        Locale.US,
-                        "OK|%.2f|IMPOSSIBLE|Cần GPA %.2f nhưng mức tối đa là %.2f",
-                        requiredGpa,
-                        requiredGpa,
-                        MAX_GPA
-                );
-            }
+            String khaThi = requiredGpa <= 4.0
+                    ? "FEASIBLE"
+                    : "IMPOSSIBLE";
 
-            return String.format(
+             return String.format(
                     Locale.US,
-                    "OK|%.2f|FEASIBLE|Cần đạt ít nhất GPA %.2f trong phần tín chỉ còn lại",
+                    "OK|%.2f|%s|%.1f|%s|%s",
                     requiredGpa,
-                    requiredGpa
+                    khaThi,
+                    ketQua.getSoKyUocTinh(),
+                    ketQua.getDanhGia(),
+                    ketQua.getKhuyenNghi()
             );
+
 
         } catch (NumberFormatException e) {
             return "ERR|INVALID_NUMBER|Dữ liệu GPA hoặc tín chỉ không phải số hợp lệ";
         }
-    }}
+    }
+}
