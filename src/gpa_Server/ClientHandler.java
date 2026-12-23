@@ -88,9 +88,27 @@ public class ClientHandler implements Runnable {
                     || completedCredits > totalCredits) {
                 return "ERR|INVALID_CREDITS|Số tín chỉ không hợp lệ";
             }
+            int programCreditLimit;
+            switch (program) {
+                case "Kỹ sư":
+                    programCreditLimit = 150;
+                    break;
+                case "Cử nhân":
+                    programCreditLimit = 125;
+                    break;
+                case "Đặc thù":
+                    programCreditLimit = 160;
+                    break;
+                default:
+                    return "ERR|INVALID_PROGRAM|Chương trình đào tạo không hợp lệ";
+            }
 
-            
-           
+            if (totalCredits != programCreditLimit) {
+                return "ERR|INVALID_CREDITS|Tổng tín chỉ phải bằng "
+                        + programCreditLimit
+                        + " đối với chương trình "
+                        + program;
+            }
 
             int remainingCredits = totalCredits - completedCredits;
 
@@ -115,7 +133,7 @@ public class ClientHandler implements Runnable {
                     ? "FEASIBLE"
                     : "IMPOSSIBLE";
 
-             return String.format(
+            return String.format(
                     Locale.US,
                     "OK|%.2f|%s|%.1f|%s|%s",
                     requiredGpa,
@@ -125,9 +143,10 @@ public class ClientHandler implements Runnable {
                     ketQua.getKhuyenNghi()
             );
 
-
         } catch (NumberFormatException e) {
             return "ERR|INVALID_NUMBER|Dữ liệu GPA hoặc tín chỉ không phải số hợp lệ";
         }
+
     }
+
 }

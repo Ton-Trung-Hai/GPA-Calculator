@@ -16,7 +16,16 @@ public class GPA extends javax.swing.JFrame {
         initComponents();
         buildDashboard();
     }
+    private javax.swing.JTextField gpaField;
+    private javax.swing.JTextField completedCreditsField;
+    private javax.swing.JTextField remainingCreditsField;
 
+    private javax.swing.JComboBox<String> targetCombo;
+    private javax.swing.JComboBox<String> programCombo;
+    private javax.swing.JLabel gpaResultLabel;
+    private javax.swing.JLabel semestersResultLabel;
+    private javax.swing.JLabel evaluationResultLabel;
+    private javax.swing.JTextArea recommendationArea;
     private static final java.awt.Color NAVY = new java.awt.Color(18, 42, 86);
     private static final java.awt.Color BLUE = new java.awt.Color(31, 96, 187);
     private static final java.awt.Color ORANGE = new java.awt.Color(239, 128, 48);
@@ -76,27 +85,123 @@ public class GPA extends javax.swing.JFrame {
         inputCard.add(javax.swing.Box.createVerticalStrut(10));
         inputCard.add(label("Thiết lập mục tiêu của bạn", 20, true, NAVY));
         inputCard.add(javax.swing.Box.createVerticalStrut(22));
-        inputCard.add(fieldBlock("GPA hiện tại (thang 4.0)", "Ví dụ: 3.00"));
+        gpaField = new javax.swing.JTextField();
+        setNumericInput(gpaField, true);
+        inputCard.add(fieldBlock(
+                "GPA hiện tại (thang 4.0)",
+                "Ví dụ: 3.00",
+                gpaField
+        ));
         inputCard.add(javax.swing.Box.createVerticalStrut(15));
-        inputCard.add(fieldBlock("Tín chỉ đã hoàn thành", "Ví dụ: 50"));
+        completedCreditsField = new javax.swing.JTextField();
+        setNumericInput(completedCreditsField, false);
+        inputCard.add(fieldBlock(
+                "Tín chỉ đã hoàn thành", "Ví dụ: 50", completedCreditsField
+        ));
         inputCard.add(javax.swing.Box.createVerticalStrut(15));
-        inputCard.add(fieldBlock("Tín chỉ còn lại", "Ví dụ: 70"));
+        remainingCreditsField = new javax.swing.JTextField();
+        setNumericInput(remainingCreditsField, false);
+        inputCard.add(fieldBlock(
+                "Tín chỉ còn lại", "Ví dụ: 70", remainingCreditsField
+        ));
         inputCard.add(javax.swing.Box.createVerticalStrut(15));
         inputCard.add(label("XẾP LOẠI MONG MUỐN", 11, true, MUTED));
         inputCard.add(javax.swing.Box.createVerticalStrut(7));
-        javax.swing.JComboBox<String> target = new javax.swing.JComboBox<>(new String[]{"Xuất sắc", "Giỏi", "Khá", "Trung bình"});
-        styleCombo(target);
-        inputCard.add(target);
+        targetCombo = new javax.swing.JComboBox<>(
+                new String[]{"Xuất sắc", "Giỏi", "Khá", "Trung bình"}
+        );
+        styleCombo(targetCombo);
+        inputCard.add(targetCombo);
         inputCard.add(javax.swing.Box.createVerticalStrut(14));
         inputCard.add(label("CHƯƠNG TRÌNH ĐÀO TẠO", 11, true, MUTED));
         inputCard.add(javax.swing.Box.createVerticalStrut(7));
-        javax.swing.JComboBox<String> program = new javax.swing.JComboBox<>(new String[]{"Cử nhân (130 tín chỉ)", "Kỹ sư (150 tín chỉ)"});
-        styleCombo(program);
-        inputCard.add(program);
+        programCombo = new javax.swing.JComboBox<>(
+                new String[]{"Kỹ sư", "Cử nhân", "Đặc thù"}
+        );
+        styleCombo(programCombo);
+        inputCard.add(programCombo);
         inputCard.add(javax.swing.Box.createVerticalStrut(22));
-        javax.swing.JButton calculate = new javax.swing.JButton("TÍNH GPA CẦN ĐẠT   →");
+        javax.swing.JButton calculate
+                = new javax.swing.JButton("TÍNH GPA CẦN ĐẠT   →");
         styleButton(calculate);
         calculate.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+
+        calculate.addActionListener(evt -> {
+            try {
+                double currentGpa
+                        = Double.parseDouble(gpaField.getText().trim());
+                int completedCredits
+                        = Integer.parseInt(completedCreditsField.getText().trim());
+                int remainingCredits
+                        = Integer.parseInt(remainingCreditsField.getText().trim());
+
+                int totalCredits = completedCredits + remainingCredits;
+
+                String program = programCombo.getSelectedItem().toString();
+
+                String response = TCPClient.tinhGpa(
+                        currentGpa,
+                        completedCredits,
+                        totalCredits,
+                        targetCombo.getSelectedItem().toString(),
+                        program
+                );
+
+                if (currentGpa < 0 || currentGpa > 4.0) {
+                    showValidationError("GPA phải nằm trong khoảng từ 0 đến 4.0.");
+                    gpaField.requestFocusInWindow();
+                    return;
+                }
+
+                if (completedCredits < 0 || remainingCredits <= 0) {
+                    showValidationError(
+                            "Tín chỉ đã hoàn thành phải từ 0 trở lên và tín chỉ còn lại phải lớn hơn 0."
+                    );
+                    return;
+                }
+
+                int programCreditLimit;
+                switch (program) {
+                    case "Kỹ sư":
+                        programCreditLimit = 150;
+                        break;
+                    case "Cử nhân":
+                        programCreditLimit = 125;
+                        break;
+                    case "Đặc thù":
+                        programCreditLimit = 160;
+                        break;
+                    default:
+                        showValidationError("Chương trình đào tạo không hợp lệ.");
+                        return;
+                }
+
+                if (totalCredits != programCreditLimit) {
+                    showValidationError(
+                            "Tổng số tín chỉ đã hoàn thành và còn lại phải bằng "
+                            + programCreditLimit
+                            + " tín chỉ đối với chương trình "
+                            + program
+                            + ". Hiện tại bạn nhập tổng là "
+                            + totalCredits
+                            + " tín chỉ."
+                    );
+                    return;
+                }
+
+                hienThiKetQua(response);
+            } catch (NumberFormatException e) {
+                showValidationError("Vui lòng nhập GPA và số tín chỉ bằng số hợp lệ.");
+            } catch (java.io.IOException e) {
+                javax.swing.JOptionPane.showMessageDialog(
+                        this,
+                        "Không kết nối được server: " + e.getMessage(),
+                        "Lỗi kết nối",
+                        javax.swing.JOptionPane.ERROR_MESSAGE
+                );
+            }
+        });
+
         inputCard.add(calculate);
         inputCard.add(javax.swing.Box.createVerticalGlue());
         javax.swing.JLabel hint = label("Nhập dữ liệu học tập để xem mục tiêu cần đạt.", 12, false, MUTED);
@@ -116,29 +221,36 @@ public class GPA extends javax.swing.JFrame {
         javax.swing.JPanel scoreText = new javax.swing.JPanel(new java.awt.GridLayout(2, 1, 0, 6));
         scoreText.setOpaque(false);
         scoreText.add(label("GPA CẦN ĐẠT Ở PHẦN CÒN LẠI", 11, true, MUTED));
-        scoreText.add(label("—  /  4.00", 25, true, BLUE));
+        gpaResultLabel = label("—  /  4.00", 25, true, BLUE);
+        scoreText.add(gpaResultLabel);
         score.add(scoreText, java.awt.BorderLayout.CENTER);
         javax.swing.JLabel medal = label("★", 27, true, ORANGE);
         score.add(medal, java.awt.BorderLayout.EAST);
         score.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 90));
         resultCard.add(score);
         resultCard.add(javax.swing.Box.createVerticalStrut(16));
-        resultCard.add(metric("SỐ KỲ ƯỚC TÍNH", "— kỳ"));
+        resultCard.add(metric(
+                "SỐ KỲ ƯỚC TÍNH", "— kỳ", true
+        ));
         resultCard.add(javax.swing.Box.createVerticalStrut(10));
-        resultCard.add(metric("ĐÁNH GIÁ", "Chưa có dữ liệu"));
+        resultCard.add(metric(
+                "ĐÁNH GIÁ", "Chưa có dữ liệu", false
+        ));
         resultCard.add(javax.swing.Box.createVerticalStrut(18));
         resultCard.add(label("KHUYẾN NGHỊ", 11, true, MUTED));
         resultCard.add(javax.swing.Box.createVerticalStrut(8));
-        javax.swing.JTextArea recommendation = new javax.swing.JTextArea("Kết quả khuyến nghị sẽ hiển thị tại đây sau khi có dữ liệu tính toán.");
-        recommendation.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 13));
-        recommendation.setForeground(new java.awt.Color(68, 82, 105));
-        recommendation.setLineWrap(true);
-        recommendation.setWrapStyleWord(true);
-        recommendation.setEditable(false);
-        recommendation.setOpaque(false);
-        recommendation.setRows(4);
-        recommendation.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 0, 4, 0));
-        resultCard.add(recommendation);
+        recommendationArea = new javax.swing.JTextArea(
+                "Kết quả khuyến nghị sẽ hiển thị tại đây sau khi có dữ liệu tính toán."
+        );
+        recommendationArea.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 13));
+        recommendationArea.setForeground(new java.awt.Color(68, 82, 105));
+        recommendationArea.setLineWrap(true);
+        recommendationArea.setWrapStyleWord(true);
+        recommendationArea.setEditable(false);
+        recommendationArea.setOpaque(false);
+        recommendationArea.setRows(4);
+        recommendationArea.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 0, 4, 0));
+        resultCard.add(recommendationArea);
         resultCard.add(javax.swing.Box.createVerticalGlue());
         columns.add(inputCard);
         columns.add(resultCard);
@@ -168,12 +280,16 @@ public class GPA extends javax.swing.JFrame {
     }
 
     private static class TechBackdrop extends javax.swing.JPanel {
+
         private final javax.swing.ImageIcon campus = loadCampus();
+
         private static javax.swing.ImageIcon loadCampus() {
             java.net.URL url = GPA.class.getResource("/assets/hutech-campus.png");
             return url == null ? null : new javax.swing.ImageIcon(url);
         }
-        @Override protected void paintComponent(java.awt.Graphics graphics) {
+
+        @Override
+        protected void paintComponent(java.awt.Graphics graphics) {
             super.paintComponent(graphics);
             java.awt.Graphics2D g = (java.awt.Graphics2D) graphics.create();
             g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
@@ -186,9 +302,13 @@ public class GPA extends javax.swing.JFrame {
                 g.setComposite(java.awt.AlphaComposite.SrcOver);
             }
             g.setColor(new java.awt.Color(31, 96, 187, 22));
-            for (int x = getWidth() - 360; x < getWidth() + 80; x += 34) g.drawLine(x, 0, x - 180, getHeight());
+            for (int x = getWidth() - 360; x < getWidth() + 80; x += 34) {
+                g.drawLine(x, 0, x - 180, getHeight());
+            }
             g.setColor(new java.awt.Color(31, 96, 187, 20));
-            for (int y = 24; y < getHeight(); y += 34) g.drawLine(getWidth() - 350, y, getWidth(), y);
+            for (int y = 24; y < getHeight(); y += 34) {
+                g.drawLine(getWidth() - 350, y, getWidth(), y);
+            }
             g.dispose();
         }
     }
@@ -210,35 +330,63 @@ public class GPA extends javax.swing.JFrame {
         return label;
     }
 
-    private javax.swing.JPanel fieldBlock(String title, String placeholder) {
+    private javax.swing.JPanel fieldBlock(String title, String placeholder, javax.swing.JTextField field) {
         javax.swing.JPanel block = new javax.swing.JPanel();
         block.setOpaque(false);
-        block.setLayout(new javax.swing.BoxLayout(block, javax.swing.BoxLayout.Y_AXIS));
+        block.setLayout(new javax.swing.BoxLayout(
+                block, javax.swing.BoxLayout.Y_AXIS
+        ));
         block.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+
         block.add(label(title, 12, true, new java.awt.Color(58, 72, 96)));
         block.add(javax.swing.Box.createVerticalStrut(7));
-        javax.swing.JTextField field = new javax.swing.JTextField();
+
         field.setToolTipText(placeholder);
-        field.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 14));
+        field.setFont(new java.awt.Font(
+                "Segoe UI", java.awt.Font.PLAIN, 14
+        ));
         field.setForeground(new java.awt.Color(35, 48, 68));
         field.setBorder(javax.swing.BorderFactory.createCompoundBorder(
-                javax.swing.BorderFactory.createLineBorder(new java.awt.Color(210, 220, 233)),
-                javax.swing.BorderFactory.createEmptyBorder(9, 12, 9, 12)));
-        field.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 42));
+                javax.swing.BorderFactory.createLineBorder(
+                        new java.awt.Color(210, 220, 233)
+                ),
+                javax.swing.BorderFactory.createEmptyBorder(9, 12, 9, 12)
+        ));
+        field.setMaximumSize(new java.awt.Dimension(
+                Integer.MAX_VALUE, 42
+        ));
         field.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+
         block.add(field);
         return block;
     }
 
-    private javax.swing.JPanel metric(String title, String value) {
-        javax.swing.JPanel panel = new javax.swing.JPanel(new java.awt.BorderLayout(8, 0));
+    private javax.swing.JPanel metric(String title,
+            String value,
+            boolean isSemesters) {
+        javax.swing.JPanel panel
+                = new javax.swing.JPanel(new java.awt.BorderLayout(8, 0));
         panel.setBackground(new java.awt.Color(248, 250, 253));
-        panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(13, 14, 13, 14));
-        panel.add(label(title, 11, true, MUTED), java.awt.BorderLayout.WEST);
+        panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(
+                13, 14, 13, 14
+        ));
+
+        panel.add(label(title, 11, true, MUTED),
+                java.awt.BorderLayout.WEST);
+
         javax.swing.JLabel result = label(value, 13, true, NAVY);
         result.setHorizontalAlignment(javax.swing.SwingConstants.RIGHT);
         panel.add(result, java.awt.BorderLayout.EAST);
-        panel.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 48));
+
+        if (isSemesters) {
+            semestersResultLabel = result;
+        } else {
+            evaluationResultLabel = result;
+        }
+
+        panel.setMaximumSize(new java.awt.Dimension(
+                Integer.MAX_VALUE, 48
+        ));
         return panel;
     }
 
@@ -261,6 +409,97 @@ public class GPA extends javax.swing.JFrame {
         button.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
         button.setPreferredSize(new java.awt.Dimension(280, 46));
         button.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 46));
+    }
+
+    private void hienThiKetQua(String response) {
+        String[] fields = response.split("\\|", -1);
+
+        if (fields.length > 0 && "ERR".equals(fields[0])) {
+            recommendationArea.setText(
+                    fields.length >= 3 ? fields[2] : "Dữ liệu gửi lên không hợp lệ."
+            );
+            return;
+        }
+
+        if (fields.length != 6 || !"OK".equals(fields[0])) {
+            recommendationArea.setText("Phản hồi từ server không đúng định dạng.");
+            return;
+        }
+
+        gpaResultLabel.setText(fields[1] + "  /  4.00");
+        semestersResultLabel.setText(fields[3] + " kỳ");
+        evaluationResultLabel.setText(fields[4]);
+        recommendationArea.setText(fields[5]);
+    }
+
+    private void showValidationError(String message) {
+        javax.swing.JOptionPane.showMessageDialog(
+                this,
+                message,
+                "Dữ liệu không hợp lệ",
+                javax.swing.JOptionPane.WARNING_MESSAGE
+        );
+    }
+
+    private void setNumericInput(
+            javax.swing.JTextField field,
+            boolean allowDecimal
+    ) {
+        javax.swing.text.AbstractDocument document
+                = (javax.swing.text.AbstractDocument) field.getDocument();
+
+        document.setDocumentFilter(new javax.swing.text.DocumentFilter() {
+            private boolean isValid(String value) {
+                if (allowDecimal) {
+                    return value.matches("\\d*(\\.\\d*)?");
+                }
+                return value.matches("\\d*");
+            }
+
+            private void showInvalidInputDialog() {
+                javax.swing.SwingUtilities.invokeLater(()
+                        -> showValidationError(
+                                allowDecimal
+                                        ? "Ô GPA chỉ được nhập số và tối đa một dấu chấm thập phân."
+                                        : "Ô tín chỉ chỉ được nhập số nguyên."
+                        )
+                );
+            }
+
+            @Override
+            public void insertString(
+                    FilterBypass fb,
+                    int offset,
+                    String text,
+                    javax.swing.text.AttributeSet attr
+            ) throws javax.swing.text.BadLocationException {
+                replace(fb, offset, 0, text, attr);
+            }
+
+            @Override
+            public void replace(
+                    FilterBypass fb,
+                    int offset,
+                    int length,
+                    String text,
+                    javax.swing.text.AttributeSet attrs
+            ) throws javax.swing.text.BadLocationException {
+                String current = fb.getDocument().getText(
+                        0, fb.getDocument().getLength()
+                );
+
+                String inserted = text == null ? "" : text;
+                String candidate = current.substring(0, offset)
+                        + inserted
+                        + current.substring(offset + length);
+
+                if (isValid(candidate)) {
+                    fb.replace(offset, length, inserted, attrs);
+                } else {
+                    showInvalidInputDialog();
+                }
+            }
+        });
     }
 
     /**
@@ -326,4 +565,3 @@ public class GPA extends javax.swing.JFrame {
     // Variables declaration - do not modify//GEN-BEGIN:variables
     // End of variables declaration//GEN-END:variables
 }
-
